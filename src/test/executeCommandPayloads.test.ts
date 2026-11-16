@@ -3,6 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { segmentsFromAlignmentSidecar } from '../utils/alignmentSidecar';
 
 import { StructuredPayloadDecodeError } from '../effectBoundary';
 import {
@@ -175,44 +176,38 @@ describe('execute-command payload decoders', () => {
     });
 
     /**
-     * Guards: sidecar admission retains valid utterances and excludes malformed ranges.
+     * Guards: Current sidecar bytes admit native start/end timing and refuse malformed ranges,
+     *   unsupported versions, reversed intervals and nonrepresentable media offsets.
      * Kind: wire
-     * Not a type: partial playback recovery is a semantic choice over exact malformed range bytes.
-     * State: exact in-memory payload values, with no browser, disk or process state.
-     * Concurrency: none, synchronous admission is local to each payload.
+     * Not a type: SidecarTiming privately carries ordered safe offsets after admission. Exact
+     *   external JSON and the policy of dropping a malformed utterance still need observation.
+     * State: Pure wire values exercise the real decoder and playback projection without I/O.
+     * Concurrency: None. Each input and admitted response is privately owned.
      */
-    it('parses the playback-facing sidecar envelope and drops malformed utterances', () => {
+    it('admits current producer timing and refuses malformed utterances', () => {
+        const utterance = {
+            utterance_index: 0, speaker: 'CHI',
+            range: { start: { line: 5, character: 0 }, end: { line: 5, character: 8 } },
+            timing: { start_ms: 100, end_ms: 240 },
+        };
+        const wire = { schema_version: 2, uri: 'file:///sample.cha', utterances: [utterance] };
         expect(parseAlignmentSidecarDocument('Parse error')).toBeNull();
         expect(parseAlignmentSidecarDocument({ utterances: [] })).toBeNull();
-
-        expect(parseAlignmentSidecarDocument({
-            schema_version: 1,
-            uri: 'file:///tmp/sample.cha',
-            utterances: [
-                {
-                    utterance_index: 0,
-                    speaker: 'CHI',
-                    range: { start: { line: 5, character: 0 }, end: { line: 5, character: 8 } },
-                    timing: { start_ms: 100, end_ms: 240, skip: false },
-                },
-                {
-                    utterance_index: 1,
-                    speaker: 'MOT',
-                    range: { start: { line: 6, character: 0 } },
-                    timing: { start_ms: 250, end_ms: 300, skip: false },
-                },
-            ],
-        })).toEqual({
-            schema_version: 1,
-            uri: 'file:///tmp/sample.cha',
-            utterances: [
-                {
-                    utterance_index: 0,
-                    speaker: 'CHI',
-                    range: { start: { line: 5, character: 0 }, end: { line: 5, character: 8 } },
-                    timing: { start_ms: 100, end_ms: 240, skip: false },
-                },
-            ],
-        });
+        expect(parseAlignmentSidecarDocument({ ...wire, schema_version: 1 })).toBeNull();
+        expect(segmentsFromAlignmentSidecar(parseAlignmentSidecarDocument(wire))).toEqual([
+            { line: 5, beg: 100, end: 240 },
+        ]);
+        for (const malformed of [
+            { ...utterance, range: { start: { line: 5, character: 0 } } },
+            ...[
+                { start_ms: 240, end_ms: 100 },
+                { start_ms: -1, end_ms: 100 },
+                { start_ms: 1.5, end_ms: 100 },
+                { start_ms: 1, end_ms: Number.MAX_SAFE_INTEGER + 1 },
+            ].map(timing => ({ ...utterance, timing })),
+        ]) {
+            const decoded = parseAlignmentSidecarDocument({ ...wire, utterances: [malformed, utterance] });
+            expect(segmentsFromAlignmentSidecar(decoded)).toEqual([{ line: 5, beg: 100, end: 240 }]);
+        }
     });
 });

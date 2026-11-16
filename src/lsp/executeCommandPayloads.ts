@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect';
+import type { TimestampMs } from '../utils/bulletParser';
 
 import {
     decodeStructuredWithSchema,
@@ -212,10 +213,28 @@ export interface LspRange {
 /**
  * Playback timing information included in the alignment sidecar.
  */
-export interface SidecarTiming {
-    start_ms: number;
-    end_ms: number;
-    skip: boolean;
+export class SidecarTiming {
+    private constructor(
+        private readonly start: TimestampMs,
+        private readonly end: TimestampMs,
+    ) {}
+
+    /** Admit exact, ordered JavaScript-representable media offsets once. */
+    static admit(value: { readonly start_ms: number; readonly end_ms: number }): SidecarTiming | null {
+        if (!Number.isSafeInteger(value.start_ms) || !Number.isSafeInteger(value.end_ms)
+            || value.start_ms < 0 || value.end_ms < value.start_ms) {
+            return null;
+        }
+        return new SidecarTiming(value.start_ms as TimestampMs, value.end_ms as TimestampMs);
+    }
+
+    get start_ms(): TimestampMs {
+        return this.start;
+    }
+
+    get end_ms(): TimestampMs {
+        return this.end;
+    }
 }
 
 /**
@@ -232,7 +251,7 @@ export interface AlignmentSidecarUtterance {
  * Playback-facing alignment sidecar payload returned by the language server.
  */
 export interface AlignmentSidecarDocument {
-    schema_version: number;
+    schema_version: 2;
     uri: string;
     utterances: AlignmentSidecarUtterance[];
 }
@@ -339,9 +358,8 @@ const LspRangeSchema = Schema.Struct({
 });
 
 const SidecarTimingSchema = Schema.Struct({
-    start_ms: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    end_ms: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    skip: Schema.Boolean,
+    start_ms: Schema.Number,
+    end_ms: Schema.Number,
 });
 
 const AlignmentSidecarUtteranceSchema = Schema.Struct({
@@ -352,7 +370,7 @@ const AlignmentSidecarUtteranceSchema = Schema.Struct({
 });
 
 const AlignmentSidecarEnvelopeSchema = Schema.Struct({
-    schema_version: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    schema_version: Schema.Literal(2),
     uri: Schema.String,
     utterances: Schema.Array(Schema.Unknown),
 });
@@ -483,7 +501,14 @@ export function parseAlignmentSidecarDocument(payload: unknown): AlignmentSideca
 
     const utterances = envelope.utterances.flatMap(rawUtterance => {
         const utterance = parseWithSchema(AlignmentSidecarUtteranceSchema, rawUtterance);
-        return utterance === undefined ? [] : [utterance];
+        if (utterance === undefined) {
+            return [];
+        }
+        const timing = utterance.timing === null ? null : SidecarTiming.admit(utterance.timing);
+        if (utterance.timing !== null && timing === null) {
+            return [];
+        }
+        return [{ ...utterance, timing }];
     });
 
     return {

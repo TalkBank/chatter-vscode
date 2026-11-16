@@ -1,7 +1,7 @@
 # Custom LSP RPC Contracts
 
 **Status:** Current
-**Last modified:** 2026-11-13
+**Last modified:** 2026-11-16
 
 The active client consumes nine custom `workspace/executeCommand` endpoints
 from Chatter's standalone `talkbank-lsp`. `src/lsp/executeCommandClient.ts`
@@ -47,6 +47,43 @@ The current server registers the same names from its closed
 registration through `vscode-languageclient` and consumes graph and sidecar
 responses from the selected executable. A fixture comparison within the
 TypeScript suite checks the client declaration independently.
+
+## Sidecar playback admission
+
+The current sidecar envelope has `schema_version` 2. Playback consumes each
+utterance's index, speaker, optional editor range and optional timing. The timing
+wire object contains `start_ms` and `end_ms`. Its admitted `SidecarTiming` owner
+retains ordered, nonnegative offsets within JavaScript's safe integer range and
+exposes branded millisecond values. Private construction closes the typed route
+from a raw or reversed interval into playback.
+
+```mermaid
+flowchart TD
+    wire[Unknown sidecar RPC bytes] --> envelope[Admit schema 2 and utterance fields]
+    envelope --> timing{Timing present?}
+    timing -->|yes| admit[Admit ordered safe millisecond bounds]
+    admit --> ready[Immutable SidecarTiming]
+    admit -->|refused| discard[Drop malformed utterance]
+    timing -->|absent| unavailable[Retain unavailable timing]
+    ready --> range{Editor range present?}
+    range -->|yes| segment[Create playback segment]
+    range -->|absent| omit[Withhold playback segment]
+    unavailable --> omit
+```
+
+Native producer/consumer qualification feeds the actual media-reference response
+from Chatter's framed stdio server through this decoder and requires both exact
+playback segments. The earlier decoder required a `skip` member that the server
+never emitted, dropping every timed utterance. That obsolete field and its
+consumer branch are retired. Reversed and malformed timing are refused at
+admission, so playback uses the retained bounds directly. Malformed rows are
+excluded while valid neighboring rows survive, and a null timing remains genuine
+absence. Unsupported envelope versions are refused.
+
+The sidecar's `main_units` sequence belongs to MOR positions. Other relationship
+arrays retain their own domain indices. This playback adapter consumes ranges
+and terminal timing. Media loading, audio output and graphical editor playback
+retain their own qualification journeys.
 
 ## Document and edit boundaries
 
@@ -94,3 +131,14 @@ Record the server hash/source identity and editor version. The journey covers
 client synchronization, a versioned repair and custom RPC consumption. Webview
 rendering, playback and multi-document responsiveness have their own observable
 acceptance boundaries.
+
+
+## Diagram theme ownership
+
+The book observes mdBook's resulting root CSS class and initializes Mermaid for
+that light or dark theme. A change in color polarity reloads the rendered diagram
+owner. Sidebar changes and same-polarity theme choices reuse it. This shares
+Chatter's class-observer implementation and avoids assumptions about menu IDs.
+The book workflows pin mdBook 0.5.4 and mdbook-mermaid 0.17.1 to the qualified
+Chatter toolchain. Native browser qualification checks both diagram themes and
+runtime exceptions separately from the link build.
