@@ -707,22 +707,22 @@
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/vscode": "~1.146.0",
-    "@vitest/coverage-v8": "^5.1.0",
-    "@vitest/ui": "^5.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "^5.1.2",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
-    "fast-check": "^4.10.2",
+    "fast-check": "^4.11.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@hpcc-js/wasm": "^2.36.0",
-    "effect": "^4.1.4",
-    "vscode-languageclient": "^11.0.0"
+    "@hpcc-js/wasm": "^2.38.0",
+    "effect": "^4.2.0",
+    "vscode-languageclient": "^12.0.0"
   },
   "files": [
     "dist/extension.js",
