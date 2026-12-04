@@ -16,7 +16,7 @@
   },
   "engines": {
     "vscode": "^1.146.0",
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
   "categories": [
     "Programming Languages",
@@ -707,7 +707,7 @@
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "@types/vscode": "~1.146.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.2",
